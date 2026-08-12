@@ -52,16 +52,10 @@ CREATE TABLE public.cards (
   redeemed_by  UUID         REFERENCES public.profiles(id) ON DELETE SET NULL,
   redeemed_at  TIMESTAMPTZ,
   archived_at  TIMESTAMPTZ,
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
-  -- Issuer must belong to the couple
-  CONSTRAINT cards_issuer_in_couple CHECK (
-    issued_by IN (
-      SELECT partner_a_id FROM public.couples WHERE id = couple_id
-      UNION
-      SELECT partner_b_id FROM public.couples WHERE id = couple_id
-    )
-  )
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  -- NOTE: issuer-in-couple membership is enforced by the verify_card_issuer trigger
+  -- below, NOT by a CHECK constraint. PostgreSQL silently ignores CHECK expressions
+  -- that contain subqueries referencing other tables, so they provide no protection.
 );
 
 -- Indexes for common query patterns
@@ -174,7 +168,9 @@ BEGIN
       'Current active cards: % (% intimacy). '
       'Add at least % more service card(s) before issuing another intimacy card.',
       total_active, intimacy_active,
-      CEIL(CAST(intimacy_active + 1 AS FLOAT) / 0.30) - total_active - 1 + 1;
+      -- N = ceil((intimacy+1)/0.30) - total - 1
+      -- Proof: need (intimacy+1)/(total+N+1) ≤ 0.30 → N ≥ (intimacy+1)/0.30 - total - 1
+      CEIL(CAST(intimacy_active + 1 AS FLOAT) / 0.30) - total_active - 1;
   END IF;
 
   RETURN NEW;
@@ -185,6 +181,34 @@ CREATE TRIGGER check_card_ratio
   BEFORE INSERT ON public.cards
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_card_ratio();
+
+-- ---------------------------------------------------------------------------
+-- Verify the card issuer is a member of the target couple.
+-- This MUST be a trigger — PostgreSQL silently ignores CHECK constraints that
+-- contain subqueries referencing other tables (they are accepted syntactically
+-- but never enforced), so a CHECK alone provides zero protection here.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.verify_card_issuer()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couples
+    WHERE id = NEW.couple_id
+      AND (partner_a_id = NEW.issued_by OR partner_b_id = NEW.issued_by)
+  ) THEN
+    RAISE EXCEPTION 'ISSUER_NOT_IN_COUPLE: You are not a member of couple %.',
+      NEW.couple_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER verify_card_issuer
+  BEFORE INSERT ON public.cards
+  FOR EACH ROW
+  EXECUTE FUNCTION public.verify_card_issuer();
 
 -- =============================================================================
 -- ROW LEVEL SECURITY

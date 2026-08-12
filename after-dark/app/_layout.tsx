@@ -11,7 +11,7 @@ import { Colors } from '../constants/theme';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const { } = useAuth(); // Initialises auth listener and populates store
+  useAuth(); // registers auth listener; populates session + profile in store
   const isBootstrapping = useStore((s) => s.isBootstrapping);
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(app)" />
           <Stack.Screen name="pair" />
-          <Stack.Screen name="card/[id]" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
+          {/* card/[id] modal reserved for Phase 2 deep-link support */}
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

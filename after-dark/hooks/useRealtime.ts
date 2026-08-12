@@ -18,9 +18,12 @@ export function useRealtime() {
     const partnerId =
       couple.partner_a_id === profile.id ? couple.partner_b_id : couple.partner_a_id;
 
-    const channel = supabase
+    // Build the channel incrementally so we can conditionally add the partner
+    // profile listener only when partnerId is known. Passing filter:undefined
+    // to Supabase Realtime subscribes to the entire table — a security risk.
+    let ch = supabase
       .channel(`couple_room:${couple.id}`)
-      // Cards — any change in our couple's deck
+      // Cards — any insert/update in our couple's deck
       .on(
         'postgres_changes',
         {
@@ -39,21 +42,26 @@ export function useRealtime() {
             .single();
           if (data) upsertCard(data);
         }
-      )
-      // Partner profile updates (display_name changes etc.)
-      .on(
+      );
+
+    // Only subscribe to partner profile changes when we know who the partner is
+    if (partnerId) {
+      ch = ch.on(
         'postgres_changes',
         {
           event: 'UPDATE',
           schema: 'public',
           table: 'profiles',
-          filter: partnerId ? `id=eq.${partnerId}` : undefined,
+          filter: `id=eq.${partnerId}`,
         },
         (payload) => {
           setPartner(payload.new as Profile);
         }
-      )
-      // Couple row — partner B joining
+      );
+    }
+
+    const channel = ch
+      // Couple row — detect when partner B joins (is_active flips to true)
       .on(
         'postgres_changes',
         {

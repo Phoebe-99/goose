@@ -65,7 +65,9 @@ export function CardForm({ stats, onSubmit, onCancel }: CardFormProps) {
 
         {isIntimacyBlocked && (
           <Text variant="caption" color={Colors.intimacy} style={styles.ratioNote}>
-            Add {Math.ceil(stats.total * (1 / 0.7) - stats.total)} more service card(s) before issuing intimacy.
+            {/* Correct formula: need N service cards so that (intimacy+1)/(total+N+1) ≤ 0.30
+                N = ceil((intimacyCount+1)/0.30 - total - 1), min 1 */}
+            Add {Math.max(1, Math.ceil((stats.intimacyCount + 1) / 0.3 - stats.total - 1))} more service card(s) before issuing an intimacy card.
           </Text>
         )}
 

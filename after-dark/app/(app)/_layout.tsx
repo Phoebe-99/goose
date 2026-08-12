@@ -22,20 +22,24 @@ function TabIcon({ label, focused, symbol }: { label: string; focused: boolean; 
 export default function AppLayout() {
   const session = useStore((s) => s.session);
   const profile = useStore((s) => s.profile);
-  const couple = useStore((s) => s.couple);
   const { fetchCouple } = useCouple();
   const { fetchCards } = useCards();
 
-  // Bootstrap couple and cards data
+  // Bootstrap couple and cards exactly once when the user's couple_id is known.
+  // Depends only on profile?.couple_id so it doesn't re-fire when fetchCouple
+  // writes the couple object to the store (which would cause a double fetchCards).
+  // fetchCards uses useStore.getState() internally, so it always picks up the
+  // couple that fetchCouple just wrote — no stale-closure issue.
   useEffect(() => {
-    if (profile?.couple_id && !couple) {
-      fetchCouple(profile.couple_id).then(() => {
-        fetchCards();
-      });
-    } else if (couple) {
-      fetchCards();
-    }
-  }, [profile?.couple_id, couple?.id]);
+    if (!profile?.couple_id) return;
+    const init = async () => {
+      if (!useStore.getState().couple) {
+        await fetchCouple(profile.couple_id!);
+      }
+      await fetchCards();
+    };
+    init().catch(console.error);
+  }, [profile?.couple_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Subscribe to realtime updates
   useRealtime();

@@ -13,42 +13,27 @@ function RatioBar({ stats }: RatioBarProps) {
   const { total, serviceCount, intimacyCount, serviceRatio } = stats;
   if (total === 0) return null;
 
+  const servicePercent = Math.round(serviceRatio * 100);
+  const intimacyPercent = 100 - servicePercent;
+
+  // Guard flex values: both segments must be > 0 or RN logs a warning
+  const serviceFlex = Math.max(serviceRatio, 0.001);
+  const intimacyFlex = Math.max(1 - serviceRatio, 0.001);
+
   return (
     <View style={styles.ratioContainer}>
       <View style={styles.ratioLabels}>
         <Text variant="overline" color={Colors.service}>
-          Service {serviceCount}
-        </Text>
-        <Text variant="overline" style={styles.ratioTitle}>
-          70 / 30
+          {serviceCount} Service · {servicePercent}%
         </Text>
         <Text variant="overline" color={Colors.intimacy}>
-          {intimacyCount} Intimacy
+          {intimacyPercent}% · {intimacyCount} Intimacy
         </Text>
       </View>
 
       <View style={styles.ratioBar}>
-        <View
-          style={[
-            styles.ratioFill,
-            styles.ratioService,
-            { flex: serviceRatio },
-          ]}
-        />
-        <View
-          style={[
-            styles.ratioFill,
-            styles.ratioIntimacy,
-            { flex: 1 - serviceRatio },
-          ]}
-        />
-      </View>
-
-      <View style={styles.ratioTarget}>
-        <View style={styles.ratioTargetLine} />
-        <Text variant="caption" style={styles.ratioTargetLabel}>
-          70%
-        </Text>
+        <View style={[styles.ratioFill, styles.ratioService, { flex: serviceFlex }]} />
+        <View style={[styles.ratioFill, styles.ratioIntimacy, { flex: intimacyFlex }]} />
       </View>
     </View>
   );
@@ -119,9 +104,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  ratioTitle: {
-    color: Colors.textMuted,
-  },
   ratioBar: {
     flexDirection: 'row',
     height: 3,
@@ -137,24 +119,5 @@ const styles = StyleSheet.create({
   },
   ratioIntimacy: {
     backgroundColor: Colors.intimacy,
-  },
-  ratioTarget: {
-    position: 'relative',
-    alignItems: 'flex-start',
-  },
-  ratioTargetLine: {
-    position: 'absolute',
-    left: '70%',
-    width: 1,
-    height: 6,
-    backgroundColor: Colors.goldMuted,
-    top: -8,
-  },
-  ratioTargetLabel: {
-    position: 'absolute',
-    left: '70%',
-    marginLeft: 3,
-    top: -18,
-    color: Colors.goldMuted,
   },
 });

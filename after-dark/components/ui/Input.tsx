@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TextInput, StyleSheet, ViewStyle, TextStyle } from 'react-native';
+import { View, TextInput, StyleSheet, ViewStyle, TextStyle, Platform } from 'react-native';
 import { Text } from './Text';
 import { Colors, BorderRadius, Spacing, Typography } from '../../constants/theme';
 
@@ -84,7 +84,8 @@ export function Input({
           onBlur={() => setFocused(false)}
           style={[styles.input, multiline && styles.inputMultiline, inputStyle]}
           selectionColor={Colors.gold}
-          cursorColor={Colors.gold}
+          // cursorColor is Android-only; iOS uses selectionColor for the cursor
+          {...(Platform.OS === 'android' ? { cursorColor: Colors.gold } : {})}
         />
       </View>
 

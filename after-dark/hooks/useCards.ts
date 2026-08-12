@@ -12,20 +12,24 @@ export function useCards() {
   const { profile, couple, activeCards, archivedCards, setActiveCards, setArchivedCards, upsertCard } =
     useStore();
 
+  // IMPORTANT: reads couple from the store via getState() at call-time, NOT from
+  // the React closure. This prevents a stale-closure bug when fetchCards is called
+  // immediately after fetchCouple (before the component re-renders with the new couple).
   async function fetchCards() {
-    if (!couple?.id) return;
+    const coupleId = useStore.getState().couple?.id;
+    if (!coupleId) return;
 
     const [activeRes, archiveRes] = await Promise.all([
       supabase
         .from('cards')
         .select(CARD_SELECT)
-        .eq('couple_id', couple.id)
+        .eq('couple_id', coupleId)
         .eq('status', 'active')
         .order('created_at', { ascending: false }),
       supabase
         .from('cards')
         .select(CARD_SELECT)
-        .eq('couple_id', couple.id)
+        .eq('couple_id', coupleId)
         .neq('status', 'active')
         .order('created_at', { ascending: false }),
     ]);
@@ -101,15 +105,22 @@ export function useCards() {
     return data;
   }
 
-  // Compute live deck stats for ratio display and gate
+  // ---------------------------------------------------------------------------
+  // Deck stats — must mirror the DB trigger exactly so the UI gates correctly.
+  // ---------------------------------------------------------------------------
   const total = activeCards.length;
   const serviceCount = activeCards.filter((c) => c.category === 'service').length;
   const intimacyCount = activeCards.filter((c) => c.category === 'intimacy').length;
   const serviceRatio = total === 0 ? 1 : serviceCount / total;
-  // Max intimacy allowed = floor((total+1) * 0.3) after next insert
-  const maxIntimacyAfterInsert = Math.floor((total + 1) * 0.3);
-  const canAddIntimacy = intimacyCount < maxIntimacyAfterInsert || total < 2;
-  const intimacySlotsRemaining = Math.max(0, maxIntimacyAfterInsert - intimacyCount);
+
+  // DB trigger fires when: intimacy_active >= floor((total_active+1) * 0.30)
+  // So canAddIntimacy = intimacyCount < floor((total+1)*0.30)
+  // No || total < 2 bypass — the DB has no such exemption.
+  const canAddIntimacy = intimacyCount < Math.floor((total + 1) * 0.3);
+
+  // How many more intimacy cards fit given current service count?
+  // Derived: intimacy ≤ serviceCount × (3/7)
+  const intimacySlotsRemaining = Math.max(0, Math.floor(serviceCount * 3 / 7) - intimacyCount);
 
   const stats: DeckStats = {
     total,

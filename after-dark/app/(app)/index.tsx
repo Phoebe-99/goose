@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Modal, StyleSheet, TouchableOpacity, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Screen } from '../../components/ui/Screen';
 import { Text } from '../../components/ui/Text';

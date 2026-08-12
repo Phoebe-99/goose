@@ -139,16 +139,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: Spacing.xs,
   },
+  // CSS triangles (width:0 height:0 + asymmetric borders) don't work in React
+  // Native. Use a small rotated square as a subtle gold corner indicator instead.
   cornerMark: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 0,
-    height: 0,
-    borderStyle: 'solid',
-    borderRightWidth: 20,
-    borderTopWidth: 20,
-    borderRightColor: Colors.goldSubtle,
-    borderTopColor: Colors.goldSubtle,
+    top: Spacing.md,
+    right: Spacing.md,
+    width: 5,
+    height: 5,
+    borderRadius: 1,
+    backgroundColor: Colors.goldMuted,
+    opacity: 0.6,
   },
 });
